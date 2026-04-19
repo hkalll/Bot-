@@ -1,0 +1,56 @@
+import os
+import logging
+from urllib.parse import urlencode, urlparse
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo, ReplyKeyboardRemove
+from telegram.ext import Application, CommandHandler, ConversationHandler, ContextTypes, MessageHandler, filters
+
+# --- Configuration ---
+BOT_TOKEN = "8688282898:AAGJR1kQ-2CPR29_QEC-LWmWkopEdqhFGBI" 
+GAME_BASE_URL = "http://fishmya.ugame.vn/"
+
+# States
+ASK_PHONE, ASK_PASSWORD, LOGGED_IN = range(3)
+
+logging.basicConfig(format="%(asctime)s - %(name)s - %(levelname)s - %(message)s", level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+async def simulate_myid_login(phone, password):
+    if phone and password:
+        return {
+            "uuid": "29a71a2a17b95df3f90753aeaa174c76",
+            "mcuid": "c9697bb144de680e291699a81d0dc0a6",
+            "name": "MyID User"
+        }
+    return None
+
+def construct_game_url(uuid, mcuid):
+    parsed = urlparse(GAME_BASE_URL)
+    params = {"uuid": uuid, "mcuid": mcuid, "mcapp": "myid"}
+    return parsed._replace(query=urlencode(params)).geturl()
+
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text("MyID Game Bot မှ ကြိုဆိုပါတယ်။\nLogin ဝင်ရန် /login ကို နှိပ်ပါ။")
+    return ConversationHandler.END
+
+async def login_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text("MyID ဖုန်းနံပါတ် ရိုက်ပါ။", reply_markup=ReplyKeyboardRemove())
+    return ASK_PHONE
+
+async def ask_password(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    context.user_data["phone"] = update.message.text.strip()
+    await update.message.reply_text("Password ရိုက်ပါ။")
+    return ASK_PASSWORD
+
+async def do_login(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    phone = context.user_data.get("phone")
+    password = update.message.text.strip()
+    res = await simulate_myid_login(phone, password)
+    
+    if res:
+        game_url = construct_game_url(res["uuid"], res["mcuid"])
+        kb = [
+            [InlineKeyboardButton("Play Game 🎮", web_app=WebAppInfo(url=game_url))],
+            [InlineKeyboardButton("Logout 🚪", callback_data="logout")]
+        ]
+        await update.message.reply_text(f"Login အောင်မြင်ပါတယ်။ {res['name']}။",
+        
